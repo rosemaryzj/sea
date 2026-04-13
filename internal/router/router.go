@@ -13,6 +13,7 @@ type Dependencies struct {
 	VideoTaskHandler       *handler.VideoTaskHandler
 	AuthHandler            *handler.AuthHandler
 	ModelCapabilityHandler *handler.ModelCapabilityHandler
+	BillingHandler         *handler.BillingHandler
 	SessionStore           auth.Store
 }
 
@@ -38,6 +39,11 @@ func New(deps Dependencies) *gin.Engine {
 		}
 		if deps.AssetHandler != nil {
 			protected.POST("/assets", deps.AssetHandler.Upload)
+		}
+		if deps.BillingHandler != nil {
+			protected.GET("/billing/accounts", deps.BillingHandler.ListAccounts)
+			protected.GET("/billing/bills", deps.BillingHandler.ListBills)
+			protected.GET("/billing/bills/:billID/details", deps.BillingHandler.ListBillDetails)
 		}
 		if deps.VideoTaskHandler != nil {
 			protected.POST("/video-tasks/preflight", deps.VideoTaskHandler.Preflight)

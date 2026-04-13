@@ -1,0 +1,300 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+
+	volcbilling "github.com/volcengine/volcengine-go-sdk/service/billing"
+)
+
+const defaultBillingScopeNote = "当前页面展示的是平台 AK/SK 权限范围内的账单数据，不与当前登录 API Key 一一对应。"
+
+type BillingSDK interface {
+	ListFinancialRelation(input *volcbilling.ListFinancialRelationInput) (*volcbilling.ListFinancialRelationOutput, error)
+	ListBill(input *volcbilling.ListBillInput) (*volcbilling.ListBillOutput, error)
+	ListBillDetail(input *volcbilling.ListBillDetailInput) (*volcbilling.ListBillDetailOutput, error)
+}
+
+type BillingService struct {
+	client BillingSDK
+	noteFn func() string
+}
+
+type BillingAccountsQuery struct {
+	Limit  int
+	Offset int
+}
+
+type BillingBillsQuery struct {
+	BillPeriod string
+	OwnerID    string
+	Limit      int
+	Offset     int
+}
+
+type BillingBillDetailsQuery struct {
+	BillID     string
+	BillPeriod string
+	OwnerID    string
+	Limit      int
+	Offset     int
+}
+
+type BillingAccount struct {
+	OwnerID      string `json:"owner_id"`
+	OwnerName    string `json:"owner_name"`
+	PayerID      string `json:"payer_id"`
+	PayerName    string `json:"payer_name"`
+	RelationType string `json:"relation_type"`
+	Status       string `json:"status"`
+}
+
+type BillingAccountsPage struct {
+	Total  int              `json:"total"`
+	Limit  int              `json:"limit"`
+	Offset int              `json:"offset"`
+	Items  []BillingAccount `json:"items"`
+}
+
+type BillingBill struct {
+	BillID           string `json:"bill_id"`
+	BillPeriod       string `json:"bill_period"`
+	OwnerID          string `json:"owner_id"`
+	OwnerName        string `json:"owner_name"`
+	PayerID          string `json:"payer_id"`
+	Product          string `json:"product"`
+	ProductZh        string `json:"product_zh"`
+	BusinessMode     string `json:"business_mode"`
+	ExpenseBeginTime string `json:"expense_begin_time"`
+	ExpenseEndTime   string `json:"expense_end_time"`
+	PayableAmount    string `json:"payable_amount"`
+	Currency         string `json:"currency"`
+	PayStatus        string `json:"pay_status"`
+}
+
+type BillingBillsPage struct {
+	Total     int           `json:"total"`
+	Limit     int           `json:"limit"`
+	Offset    int           `json:"offset"`
+	ScopeNote string        `json:"data_scope_note"`
+	Items     []BillingBill `json:"items"`
+}
+
+type BillingBillDetail struct {
+	BillID           string `json:"bill_id"`
+	BillPeriod       string `json:"bill_period"`
+	OwnerID          string `json:"owner_id"`
+	OwnerName        string `json:"owner_name"`
+	Product          string `json:"product"`
+	ProductZh        string `json:"product_zh"`
+	ConfigName       string `json:"config_name"`
+	InstanceNo       string `json:"instance_no"`
+	ResourceID       string `json:"resource_id"`
+	Element          string `json:"element"`
+	Price            string `json:"price"`
+	PriceUnit        string `json:"price_unit"`
+	Count            string `json:"count"`
+	PretaxAmount     string `json:"pretax_amount"`
+	PayableAmount    string `json:"payable_amount"`
+	Currency         string `json:"currency"`
+	BusinessMode     string `json:"business_mode"`
+	Region           string `json:"region"`
+	ExpenseDate      string `json:"expense_date"`
+	ExpenseBeginTime string `json:"expense_begin_time"`
+	ExpenseEndTime   string `json:"expense_end_time"`
+}
+
+type BillingBillDetailsPage struct {
+	Total  int                 `json:"total"`
+	Limit  int                 `json:"limit"`
+	Offset int                 `json:"offset"`
+	Items  []BillingBillDetail `json:"items"`
+}
+
+func NewBillingService(client BillingSDK, noteFn func() string) *BillingService {
+	if noteFn == nil {
+		noteFn = func() string { return defaultBillingScopeNote }
+	}
+	return &BillingService{client: client, noteFn: noteFn}
+}
+
+func (s *BillingService) ListAccounts(_ context.Context, query BillingAccountsQuery) (*BillingAccountsPage, error) {
+	output, err := s.client.ListFinancialRelation((&volcbilling.ListFinancialRelationInput{}).
+		SetLimit(normalizeLimit(query.Limit)).
+		SetOffset(int32(normalizeOffset(query.Offset))))
+	if err != nil {
+		return nil, errors.New("billing service unavailable")
+	}
+	page := &BillingAccountsPage{
+		Total:  intValue32(output.Total),
+		Limit:  intValue32(output.Limit),
+		Offset: intValue32(output.Offset),
+		Items:  make([]BillingAccount, 0, len(output.List)),
+	}
+	for _, item := range output.List {
+		if item == nil {
+			continue
+		}
+		page.Items = append(page.Items, BillingAccount{
+			OwnerID:      int64String(item.SubAccountID),
+			OwnerName:    stringValue(item.SubAccountName),
+			PayerID:      int64String(item.MajorAccountID),
+			PayerName:    stringValue(item.MajorAccountName),
+			RelationType: stringValue(item.RelationDesc),
+			Status:       stringValue(item.StatusDesc),
+		})
+	}
+	return page, nil
+}
+
+func (s *BillingService) ListBills(_ context.Context, query BillingBillsQuery) (*BillingBillsPage, error) {
+	input := (&volcbilling.ListBillInput{}).
+		SetBillPeriod(strings.TrimSpace(query.BillPeriod)).
+		SetLimit(normalizeLimit(query.Limit)).
+		SetOffset(int32(normalizeOffset(query.Offset))).
+		SetNeedRecordNum(1)
+
+	if ownerID, ok := parseOwnerID(query.OwnerID); ok {
+		input.SetOwnerID([]*int64{&ownerID})
+	}
+	output, err := s.client.ListBill(input)
+	if err != nil {
+		return nil, errors.New("billing query failed")
+	}
+	page := &BillingBillsPage{
+		Total:     intValue32(output.Total),
+		Limit:     intValue32(output.Limit),
+		Offset:    intValue32(output.Offset),
+		ScopeNote: s.noteFn(),
+		Items:     make([]BillingBill, 0, len(output.List)),
+	}
+	for _, item := range output.List {
+		if item == nil {
+			continue
+		}
+		page.Items = append(page.Items, BillingBill{
+			BillID:           stringValue(item.BillID),
+			BillPeriod:       stringValue(item.BillPeriod),
+			OwnerID:          stringValue(item.OwnerID),
+			OwnerName:        firstNonEmpty(stringValue(item.OwnerUserName), stringValue(item.OwnerCustomerName)),
+			PayerID:          stringValue(item.PayerID),
+			Product:          stringValue(item.Product),
+			ProductZh:        stringValue(item.ProductZh),
+			BusinessMode:     stringValue(item.BusinessMode),
+			ExpenseBeginTime: stringValue(item.ExpenseBeginTime),
+			ExpenseEndTime:   stringValue(item.ExpenseEndTime),
+			PayableAmount:    stringValue(item.PayableAmount),
+			Currency:         stringValue(item.Currency),
+			PayStatus:        stringValue(item.PayStatus),
+		})
+	}
+	return page, nil
+}
+
+func (s *BillingService) ListBillDetails(_ context.Context, query BillingBillDetailsQuery) (*BillingBillDetailsPage, error) {
+	input := (&volcbilling.ListBillDetailInput{}).
+		SetBillPeriod(strings.TrimSpace(query.BillPeriod)).
+		SetLimit(normalizeLimit(query.Limit)).
+		SetOffset(int32(normalizeOffset(query.Offset))).
+		SetNeedRecordNum(1)
+	if ownerID, ok := parseOwnerID(query.OwnerID); ok {
+		input.SetOwnerID([]*int64{&ownerID})
+	}
+	output, err := s.client.ListBillDetail(input)
+	if err != nil {
+		return nil, errors.New("billing detail query failed")
+	}
+	page := &BillingBillDetailsPage{
+		Limit:  intValue32(output.Limit),
+		Offset: intValue32(output.Offset),
+		Items:  make([]BillingBillDetail, 0, len(output.List)),
+	}
+	for _, item := range output.List {
+		if item == nil || stringValue(item.BillID) != strings.TrimSpace(query.BillID) {
+			continue
+		}
+		page.Items = append(page.Items, BillingBillDetail{
+			BillID:           stringValue(item.BillID),
+			BillPeriod:       stringValue(item.BillPeriod),
+			OwnerID:          stringValue(item.OwnerID),
+			OwnerName:        firstNonEmpty(stringValue(item.OwnerUserName), stringValue(item.OwnerCustomerName)),
+			Product:          stringValue(item.Product),
+			ProductZh:        stringValue(item.ProductZh),
+			ConfigName:       stringValue(item.ConfigName),
+			InstanceNo:       stringValue(item.InstanceNo),
+			ResourceID:       stringValue(item.ResourceID),
+			Element:          stringValue(item.Element),
+			Price:            stringValue(item.Price),
+			PriceUnit:        stringValue(item.PriceUnit),
+			Count:            stringValue(item.Count),
+			PretaxAmount:     stringValue(item.PretaxAmount),
+			PayableAmount:    stringValue(item.PayableAmount),
+			Currency:         stringValue(item.Currency),
+			BusinessMode:     stringValue(item.BusinessMode),
+			Region:           stringValue(item.Region),
+			ExpenseDate:      stringValue(item.ExpenseDate),
+			ExpenseBeginTime: stringValue(item.ExpenseBeginTime),
+			ExpenseEndTime:   stringValue(item.ExpenseEndTime),
+		})
+	}
+	page.Total = len(page.Items)
+	return page, nil
+}
+
+func normalizeLimit(limit int) int32 {
+	if limit <= 0 {
+		return 20
+	}
+	return int32(limit)
+}
+
+func normalizeOffset(offset int) int {
+	if offset < 0 {
+		return 0
+	}
+	return offset
+}
+
+func parseOwnerID(value string) (int64, bool) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return 0, false
+	}
+	parsed, err := strconv.ParseInt(value, 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	return parsed, true
+}
+
+func stringValue(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
+func intValue32(value *int32) int {
+	if value == nil {
+		return 0
+	}
+	return int(*value)
+}
+
+func int64String(value *int64) string {
+	if value == nil {
+		return ""
+	}
+	return strconv.FormatInt(*value, 10)
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if strings.TrimSpace(value) != "" {
+			return value
+		}
+	}
+	return ""
+}

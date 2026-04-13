@@ -22,6 +22,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
+	billingsdk "github.com/volcengine/volcengine-go-sdk/service/billing"
+	"github.com/volcengine/volcengine-go-sdk/volcengine"
+	"github.com/volcengine/volcengine-go-sdk/volcengine/credentials"
+	"github.com/volcengine/volcengine-go-sdk/volcengine/session"
 	gormmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"
 
@@ -53,6 +57,11 @@ func main() {
 		log.Fatal(err)
 	}
 
+	billingClient, err := newBillingClient(cfg.TOS)
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	sessionStore, err := newRedisSessionStore(cfg.Redis)
 	if err != nil {
 		log.Fatal(err)
@@ -62,6 +71,7 @@ func main() {
 	apiKeyWhitelistRepo := mysqlstore.NewAPIKeyWhitelistRepo(gormDB)
 	provider := volcprovider.NewClient(cfg.Volc.BaseURL, cfg.Volc.ModelIDs, cfg.Volc.EndpointIDs)
 	assetService := service.NewAssetService(tosClient, assetRepo, nil)
+	billingService := service.NewBillingService(billingClient, nil)
 	taskService := service.NewVideoTaskService(taskRepo, provider, nil)
 	taskService.SetPersistence(tosClient, nil)
 	authHandler := handler.NewAuthHandler(sessionStore, provider)
@@ -73,6 +83,7 @@ func main() {
 		AssetHandler:           handler.NewAssetHandler(assetService),
 		VideoTaskHandler:       handler.NewVideoTaskHandler(taskService),
 		ModelCapabilityHandler: modelCapabilityHandler,
+		BillingHandler:         handler.NewBillingHandler(billingService),
 		SessionStore:           sessionStore,
 	})
 	wireFrontend(engine, "web/dist")
@@ -158,4 +169,17 @@ func wireFrontend(engine *gin.Engine, distDir string) {
 
 		c.File(indexFile)
 	})
+}
+
+func newBillingClient(cfg config.TOSConfig) (*billingsdk.BILLING, error) {
+	veCfg := volcengine.NewConfig().
+		WithRegion("cn-beijing").
+		WithEndpoint("billing.volcengineapi.com").
+		WithCredentials(credentials.NewStaticCredentials(cfg.AccessKeyID, cfg.SecretAccessKey, ""))
+
+	sess, err := session.NewSession(veCfg)
+	if err != nil {
+		return nil, err
+	}
+	return billingsdk.New(sess), nil
 }
