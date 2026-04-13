@@ -66,6 +66,7 @@ export type BillingBillDetailsPayload = {
   total: number;
   limit: number;
   offset: number;
+  summary_payable_amount?: string;
+  summary_currency?: string;
   items: BillingBillDetailItem[];
 };
-

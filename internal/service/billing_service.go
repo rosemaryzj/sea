@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -110,10 +111,12 @@ type BillingBillDetail struct {
 }
 
 type BillingBillDetailsPage struct {
-	Total  int                 `json:"total"`
-	Limit  int                 `json:"limit"`
-	Offset int                 `json:"offset"`
-	Items  []BillingBillDetail `json:"items"`
+	Total                int                 `json:"total"`
+	Limit                int                 `json:"limit"`
+	Offset               int                 `json:"offset"`
+	SummaryPayableAmount string              `json:"summary_payable_amount"`
+	SummaryCurrency      string              `json:"summary_currency"`
+	Items                []BillingBillDetail `json:"items"`
 }
 
 func NewBillingService(client BillingSDK, noteFn func() string) *BillingService {
@@ -221,66 +224,90 @@ func (s *BillingService) ListBills(_ context.Context, query BillingBillsQuery) (
 }
 
 func (s *BillingService) ListBillDetails(_ context.Context, query BillingBillDetailsQuery) (*BillingBillDetailsPage, error) {
-	input := (&volcbilling.ListBillDetailInput{}).
-		SetBillPeriod(strings.TrimSpace(query.BillPeriod)).
-		SetLimit(normalizeLimit(query.Limit)).
-		SetOffset(int32(normalizeOffset(query.Offset))).
-		SetNeedRecordNum(1)
-	if ownerID, ok := parseOwnerID(query.OwnerID); ok {
-		input.SetOwnerID([]*int64{&ownerID})
+	normalizedLimit := normalizeOffset(query.Limit)
+	if normalizedLimit <= 0 {
+		normalizedLimit = 20
 	}
-	if product := strings.TrimSpace(query.Product); product != "" {
-		input.SetProduct([]*string{&product})
+	normalizedOffset := normalizeOffset(query.Offset)
+
+	providerPageSize := int32(200)
+	providerOffset := 0
+	providerPage := 0
+	allItems := make([]BillingBillDetail, 0, 256)
+	for {
+		input := (&volcbilling.ListBillDetailInput{}).
+			SetBillPeriod(strings.TrimSpace(query.BillPeriod)).
+			SetLimit(providerPageSize).
+			SetOffset(int32(providerOffset)).
+			SetNeedRecordNum(1)
+		if ownerID, ok := parseOwnerID(query.OwnerID); ok {
+			input.SetOwnerID([]*int64{&ownerID})
+		}
+		if product := strings.TrimSpace(query.Product); product != "" {
+			input.SetProduct([]*string{&product})
+		}
+		if expenseDate := strings.TrimSpace(query.ExpenseDate); expenseDate != "" {
+			input.SetExpenseDate(expenseDate)
+		}
+		output, err := s.client.ListBillDetail(input)
+		if err != nil {
+			return nil, errors.New("billing detail query failed")
+		}
+		if len(output.List) == 0 {
+			break
+		}
+		for _, item := range output.List {
+			if item == nil {
+				continue
+			}
+			allItems = append(allItems, BillingBillDetail{
+				BillID:           stringValue(item.BillID),
+				BillPeriod:       stringValue(item.BillPeriod),
+				OwnerID:          stringValue(item.OwnerID),
+				OwnerName:        firstNonEmpty(stringValue(item.OwnerUserName), stringValue(item.OwnerCustomerName)),
+				Product:          stringValue(item.Product),
+				ProductZh:        stringValue(item.ProductZh),
+				ConfigName:       stringValue(item.ConfigName),
+				InstanceNo:       stringValue(item.InstanceNo),
+				ResourceID:       stringValue(item.ResourceID),
+				Element:          stringValue(item.Element),
+				Price:            stringValue(item.Price),
+				PriceUnit:        stringValue(item.PriceUnit),
+				Count:            stringValue(item.Count),
+				PretaxAmount:     stringValue(item.PretaxAmount),
+				PayableAmount:    stringValue(item.PayableAmount),
+				Currency:         stringValue(item.Currency),
+				BusinessMode:     stringValue(item.BusinessMode),
+				Region:           stringValue(item.Region),
+				ExpenseDate:      stringValue(item.ExpenseDate),
+				ExpenseBeginTime: stringValue(item.ExpenseBeginTime),
+				ExpenseEndTime:   stringValue(item.ExpenseEndTime),
+			})
+		}
+		providerOffset += len(output.List)
+		providerPage++
+		if providerPage >= 200 {
+			break
+		}
+		if output.Total != nil && providerOffset >= int(*output.Total) {
+			break
+		}
 	}
-	if expenseDate := strings.TrimSpace(query.ExpenseDate); expenseDate != "" {
-		input.SetExpenseDate(expenseDate)
-	}
-	output, err := s.client.ListBillDetail(input)
-	if err != nil {
-		return nil, errors.New("billing detail query failed")
-	}
+
 	page := &BillingBillDetailsPage{
-		Limit:  intValue32(output.Limit),
-		Offset: intValue32(output.Offset),
-		Items:  make([]BillingBillDetail, 0, len(output.List)),
+		Limit:  normalizedLimit,
+		Offset: normalizedOffset,
+		Items:  make([]BillingBillDetail, 0, normalizedLimit),
 	}
-	allItems := make([]BillingBillDetail, 0, len(output.List))
 	matchedByBillID := make([]BillingBillDetail, 0)
-	scopedItems := make([]BillingBillDetail, 0, len(output.List))
+	scopedItems := make([]BillingBillDetail, 0, len(allItems))
 	targetBillID := strings.TrimSpace(query.BillID)
 	targetOwnerID := strings.TrimSpace(query.OwnerID)
 	targetProduct := strings.TrimSpace(query.Product)
 	targetBusinessMode := strings.TrimSpace(query.BusinessMode)
 	targetExpenseDate := strings.TrimSpace(query.ExpenseDate)
 	hasScopeConstraints := targetOwnerID != "" || targetProduct != "" || targetBusinessMode != "" || targetExpenseDate != ""
-	for _, item := range output.List {
-		if item == nil {
-			continue
-		}
-		mapped := BillingBillDetail{
-			BillID:           stringValue(item.BillID),
-			BillPeriod:       stringValue(item.BillPeriod),
-			OwnerID:          stringValue(item.OwnerID),
-			OwnerName:        firstNonEmpty(stringValue(item.OwnerUserName), stringValue(item.OwnerCustomerName)),
-			Product:          stringValue(item.Product),
-			ProductZh:        stringValue(item.ProductZh),
-			ConfigName:       stringValue(item.ConfigName),
-			InstanceNo:       stringValue(item.InstanceNo),
-			ResourceID:       stringValue(item.ResourceID),
-			Element:          stringValue(item.Element),
-			Price:            stringValue(item.Price),
-			PriceUnit:        stringValue(item.PriceUnit),
-			Count:            stringValue(item.Count),
-			PretaxAmount:     stringValue(item.PretaxAmount),
-			PayableAmount:    stringValue(item.PayableAmount),
-			Currency:         stringValue(item.Currency),
-			BusinessMode:     stringValue(item.BusinessMode),
-			Region:           stringValue(item.Region),
-			ExpenseDate:      stringValue(item.ExpenseDate),
-			ExpenseBeginTime: stringValue(item.ExpenseBeginTime),
-			ExpenseEndTime:   stringValue(item.ExpenseEndTime),
-		}
-		allItems = append(allItems, mapped)
+	for _, mapped := range allItems {
 		if matchDetailScope(mapped, targetOwnerID, targetProduct, targetBusinessMode, targetExpenseDate) {
 			scopedItems = append(scopedItems, mapped)
 		}
@@ -288,14 +315,23 @@ func (s *BillingService) ListBillDetails(_ context.Context, query BillingBillDet
 			matchedByBillID = append(matchedByBillID, mapped)
 		}
 	}
+	filtered := allItems
 	if targetBillID != "" && len(matchedByBillID) > 0 {
-		page.Items = matchedByBillID
+		filtered = matchedByBillID
 	} else if hasScopeConstraints {
-		page.Items = scopedItems
-	} else {
-		page.Items = allItems
+		filtered = scopedItems
 	}
-	page.Total = len(page.Items)
+	page.Total = len(filtered)
+	page.SummaryPayableAmount, page.SummaryCurrency = sumPayableAmount(filtered)
+	start := normalizedOffset
+	if start > len(filtered) {
+		start = len(filtered)
+	}
+	end := start + normalizedLimit
+	if end > len(filtered) {
+		end = len(filtered)
+	}
+	page.Items = append(page.Items, filtered[start:end]...)
 	return page, nil
 }
 
@@ -313,6 +349,29 @@ func matchDetailScope(item BillingBillDetail, ownerID string, product string, bu
 		return false
 	}
 	return true
+}
+
+func sumPayableAmount(items []BillingBillDetail) (string, string) {
+	sum := 0.0
+	currency := ""
+	for _, item := range items {
+		if currency == "" && strings.TrimSpace(item.Currency) != "" {
+			currency = strings.TrimSpace(item.Currency)
+		}
+		value := strings.TrimSpace(item.PayableAmount)
+		if value == "" {
+			continue
+		}
+		parsed, err := strconv.ParseFloat(value, 64)
+		if err != nil {
+			continue
+		}
+		sum += parsed
+	}
+	if currency == "" {
+		currency = "CNY"
+	}
+	return fmt.Sprintf("%.2f", sum), currency
 }
 
 func normalizeLimit(limit int) int32 {

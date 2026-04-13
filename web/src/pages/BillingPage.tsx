@@ -70,6 +70,8 @@ export default function BillingPage() {
   const [selectedBillID, setSelectedBillID] = useState("");
   const [details, setDetails] = useState<BillingBillDetailItem[]>([]);
   const [detailsTotal, setDetailsTotal] = useState(0);
+  const [detailSummaryAmount, setDetailSummaryAmount] = useState("");
+  const [detailSummaryCurrency, setDetailSummaryCurrency] = useState("CNY");
   const [detailPage, setDetailPage] = useState(0);
   const [scopeNote, setScopeNote] = useState("");
   const [isAccountsLoading, setIsAccountsLoading] = useState(true);
@@ -133,6 +135,8 @@ export default function BillingPage() {
       setSelectedBillID("");
       setDetails([]);
       setDetailsTotal(0);
+      setDetailSummaryAmount("");
+      setDetailSummaryCurrency("CNY");
       return;
     }
     let cancelled = false;
@@ -208,11 +212,15 @@ export default function BillingPage() {
         }
         setDetails(result.items || []);
         setDetailsTotal(result.total || 0);
+        setDetailSummaryAmount(result.summary_payable_amount || "");
+        setDetailSummaryCurrency(result.summary_currency || "CNY");
       } catch (error) {
         if (!cancelled) {
           setErrorMessage(error instanceof Error ? error.message : t("billing.error.detail", "账单明细加载失败，请稍后重试。"));
           setDetails([]);
           setDetailsTotal(0);
+          setDetailSummaryAmount("");
+          setDetailSummaryCurrency("CNY");
         }
       } finally {
         if (!cancelled) {
@@ -365,7 +373,7 @@ export default function BillingPage() {
             <div className="billing-card__header">
               <h2>{t("billing.detail.title", "账单明细")}</h2>
               <span>
-                {selectedBill ? `${selectedBill.payable_amount} ${selectedBill.currency}` : "-"}
+                {detailSummaryAmount ? `${detailSummaryAmount} ${detailSummaryCurrency}` : selectedBill ? `${selectedBill.payable_amount} ${selectedBill.currency}` : "-"}
               </span>
             </div>
             <div className="billing-table-wrap">
