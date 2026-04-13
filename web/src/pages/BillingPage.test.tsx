@@ -38,7 +38,25 @@ test("loads accounts and bills, then loads bill details on selection", async () 
       return Promise.resolve(mockResponse({ total: 1, items: [{ bill_id: "Bill1", config_name: "Doubao-Seedance-2.0", payable_amount: "14.94", currency: "CNY" }] }));
     }
     if (path.includes("/api/v1/billing/bills")) {
-      return Promise.resolve(mockResponse({ total: 1, data_scope_note: "scope", items: [{ bill_id: "Bill1", product_zh: "字节跳动大模型服务（豆包大模型）", owner_name: "Jehyung", payable_amount: "14.94", currency: "CNY", expense_begin_time: "2026-04-13 18:15:00", expense_end_time: "2026-04-13 18:20:00", pay_status: "已结清" }] }));
+      return Promise.resolve(
+        mockResponse({
+          total: 1,
+          data_scope_note: "scope",
+          items: [
+            {
+              bill_id: "Bill1",
+              product: "ark_bd",
+              product_zh: "字节跳动大模型服务（豆包大模型）",
+              owner_name: "Jehyung",
+              payable_amount: "14.94",
+              currency: "CNY",
+              expense_begin_time: "2026-04-13 18:15:00",
+              expense_end_time: "2026-04-13 18:20:00",
+              pay_status: "已结清"
+            }
+          ]
+        })
+      );
     }
     return Promise.reject(new Error(`unexpected path ${path}`));
   });
@@ -55,9 +73,12 @@ test("loads accounts and bills, then loads bill details on selection", async () 
   expect(await screen.findByRole("heading", { name: "账单" })).toBeInTheDocument();
   expect(await screen.findByText("2121618048")).toBeInTheDocument();
 
-  await userEvent.click(await screen.findByRole("button", { name: /字节跳动大模型服务/ }));
+  await userEvent.click(await screen.findByRole("button", { name: "查看明细" }));
 
   expect(await screen.findByText("Doubao-Seedance-2.0")).toBeInTheDocument();
+  await waitFor(() => {
+    expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("product=ark_bd"))).toBe(true);
+  });
 });
 
 test("changes owner filter and reloads the bill list", async () => {
@@ -88,7 +109,7 @@ test("changes owner filter and reloads the bill list", async () => {
   );
 
   await screen.findByRole("heading", { name: "账单" });
-  await userEvent.click(await screen.findByRole("button", { name: /e_taiwan/ }));
+  await userEvent.click(await screen.findByText("e_taiwan"));
 
   await waitFor(() => {
     expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("owner_id=2123505567"))).toBe(true);

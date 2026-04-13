@@ -38,6 +38,7 @@ type BillingBillDetailsQuery struct {
 	BillID     string
 	BillPeriod string
 	OwnerID    string
+	Product    string
 	Limit      int
 	Offset     int
 }
@@ -133,19 +134,32 @@ func (s *BillingService) ListAccounts(_ context.Context, query BillingAccountsQu
 		Offset: intValue32(output.Offset),
 		Items:  make([]BillingAccount, 0, len(output.List)),
 	}
+	seen := make(map[string]struct{}, len(output.List))
 	for _, item := range output.List {
 		if item == nil {
 			continue
 		}
-		page.Items = append(page.Items, BillingAccount{
+		account := BillingAccount{
 			OwnerID:      int64String(item.SubAccountID),
 			OwnerName:    stringValue(item.SubAccountName),
 			PayerID:      int64String(item.MajorAccountID),
 			PayerName:    stringValue(item.MajorAccountName),
 			RelationType: stringValue(item.RelationDesc),
 			Status:       stringValue(item.StatusDesc),
-		})
+		}
+		key := strings.TrimSpace(account.OwnerID)
+		if key == "" {
+			key = strings.TrimSpace(account.OwnerName)
+		}
+		if key != "" {
+			if _, exists := seen[key]; exists {
+				continue
+			}
+			seen[key] = struct{}{}
+		}
+		page.Items = append(page.Items, account)
 	}
+	page.Total = len(page.Items)
 	return page, nil
 }
 
@@ -202,6 +216,9 @@ func (s *BillingService) ListBillDetails(_ context.Context, query BillingBillDet
 	if ownerID, ok := parseOwnerID(query.OwnerID); ok {
 		input.SetOwnerID([]*int64{&ownerID})
 	}
+	if product := strings.TrimSpace(query.Product); product != "" {
+		input.SetProduct([]*string{&product})
+	}
 	output, err := s.client.ListBillDetail(input)
 	if err != nil {
 		return nil, errors.New("billing detail query failed")
@@ -211,11 +228,14 @@ func (s *BillingService) ListBillDetails(_ context.Context, query BillingBillDet
 		Offset: intValue32(output.Offset),
 		Items:  make([]BillingBillDetail, 0, len(output.List)),
 	}
+	allItems := make([]BillingBillDetail, 0, len(output.List))
+	matchedByBillID := make([]BillingBillDetail, 0)
+	targetBillID := strings.TrimSpace(query.BillID)
 	for _, item := range output.List {
-		if item == nil || stringValue(item.BillID) != strings.TrimSpace(query.BillID) {
+		if item == nil {
 			continue
 		}
-		page.Items = append(page.Items, BillingBillDetail{
+		mapped := BillingBillDetail{
 			BillID:           stringValue(item.BillID),
 			BillPeriod:       stringValue(item.BillPeriod),
 			OwnerID:          stringValue(item.OwnerID),
@@ -237,7 +257,16 @@ func (s *BillingService) ListBillDetails(_ context.Context, query BillingBillDet
 			ExpenseDate:      stringValue(item.ExpenseDate),
 			ExpenseBeginTime: stringValue(item.ExpenseBeginTime),
 			ExpenseEndTime:   stringValue(item.ExpenseEndTime),
-		})
+		}
+		allItems = append(allItems, mapped)
+		if targetBillID != "" && strings.TrimSpace(mapped.BillID) == targetBillID {
+			matchedByBillID = append(matchedByBillID, mapped)
+		}
+	}
+	if targetBillID != "" && len(matchedByBillID) > 0 {
+		page.Items = matchedByBillID
+	} else {
+		page.Items = allItems
 	}
 	page.Total = len(page.Items)
 	return page, nil

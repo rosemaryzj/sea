@@ -100,7 +100,7 @@ func TestBillingHandler_BillDetails(t *testing.T) {
 	router := gin.New()
 	router.GET("/api/v1/billing/bills/:billID/details", NewBillingHandler(svc).ListBillDetails)
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/billing/bills/Bill1/details?bill_period=2026-04&owner_id=2121618048&limit=10&offset=5", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/billing/bills/Bill1/details?bill_period=2026-04&owner_id=2121618048&product=ark_bd&limit=10&offset=5", nil)
 	resp := httptest.NewRecorder()
 	router.ServeHTTP(resp, req)
 
@@ -108,6 +108,9 @@ func TestBillingHandler_BillDetails(t *testing.T) {
 		t.Fatalf("status = %d", resp.Code)
 	}
 	if svc.detailQuery.BillID != "Bill1" || svc.detailQuery.BillPeriod != "2026-04" {
+		t.Fatalf("query = %#v", svc.detailQuery)
+	}
+	if svc.detailQuery.Product != "ark_bd" {
 		t.Fatalf("query = %#v", svc.detailQuery)
 	}
 }

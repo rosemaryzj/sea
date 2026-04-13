@@ -24,6 +24,7 @@ export default function BillingPage() {
   const [scopeNote, setScopeNote] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const selectedBill = useMemo(() => bills.find((item) => item.bill_id === selectedBillID), [bills, selectedBillID]);
@@ -39,7 +40,7 @@ export default function BillingPage() {
           fetchBillingBills({
             bill_period: billPeriod,
             owner_id: ownerKey(selectedOwnerID),
-            limit: 20,
+            limit: 50,
             offset: 0
           })
         ]);
@@ -51,6 +52,7 @@ export default function BillingPage() {
         setScopeNote(billResult.data_scope_note || "");
         setSelectedBillID("");
         setDetails([]);
+        setIsDetailModalOpen(false);
       } catch (error) {
         if (!cancelled) {
           setErrorMessage(error instanceof Error ? error.message : t("billing.error.load", "账单加载失败，请稍后重试。"));
@@ -68,9 +70,10 @@ export default function BillingPage() {
   }, [billPeriod, selectedOwnerID, t]);
 
   useEffect(() => {
-    if (!selectedBillID) {
+    if (!selectedBillID || !selectedBill) {
       return;
     }
+    const selectedProduct = selectedBill.product || "";
     let cancelled = false;
     async function loadDetails() {
       try {
@@ -78,7 +81,8 @@ export default function BillingPage() {
         const result = await fetchBillingBillDetails(selectedBillID, {
           bill_period: billPeriod,
           owner_id: ownerKey(selectedOwnerID),
-          limit: 50,
+          product: selectedProduct,
+          limit: 200,
           offset: 0
         });
         if (cancelled) {
@@ -99,7 +103,25 @@ export default function BillingPage() {
     return () => {
       cancelled = true;
     };
-  }, [billPeriod, selectedBillID, selectedOwnerID, t]);
+  }, [billPeriod, selectedBill, selectedBillID, selectedOwnerID, t]);
+
+  useEffect(() => {
+    if (!isDetailModalOpen) {
+      return;
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsDetailModalOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isDetailModalOpen]);
+
+  function openBillDetail(billID: string) {
+    setSelectedBillID(billID);
+    setIsDetailModalOpen(true);
+  }
 
   return (
     <main className="billing-page">
@@ -116,88 +138,139 @@ export default function BillingPage() {
 
       {errorMessage ? <section className="billing-page__error">{errorMessage}</section> : null}
 
-      <section className="billing-page__content">
-        <aside className="billing-accounts">
-          <button
-            type="button"
-            className={`billing-accounts__item${selectedOwnerID === "" ? " is-active" : ""}`}
-            onClick={() => setSelectedOwnerID("")}
-          >
-            {t("billing.account.all", "全部子账号")}
-          </button>
-          {accounts.map((account) => (
-            <button
-              key={`${account.owner_id}-${account.owner_name}`}
-              type="button"
-              className={`billing-accounts__item${selectedOwnerID === account.owner_id ? " is-active" : ""}`}
-              onClick={() => setSelectedOwnerID(account.owner_id)}
-            >
-              <span className="billing-accounts__name">{account.owner_name || account.owner_id}</span>
-              <span className="billing-accounts__meta">{account.owner_id}</span>
-            </button>
-          ))}
-        </aside>
-
-        <section className="billing-bills">
-          {isLoading ? <div className="billing-bills__placeholder">{t("billing.loading", "账单加载中...")}</div> : null}
-          {!isLoading && bills.length === 0 ? (
-            <div className="billing-bills__placeholder">{t("billing.empty", "当前筛选条件下暂无账单。")}</div>
-          ) : null}
-          {!isLoading &&
-            bills.map((bill) => (
-              <button
-                key={bill.bill_id}
-                type="button"
-                className={`billing-bills__row${selectedBillID === bill.bill_id ? " is-active" : ""}`}
-                onClick={() => setSelectedBillID(bill.bill_id)}
-              >
-                <span className="billing-bills__title">{bill.product_zh || bill.product}</span>
-                <span className="billing-bills__owner">{bill.owner_name || bill.owner_id}</span>
-                <span className="billing-bills__time">
-                  {bill.expense_begin_time} - {bill.expense_end_time}
-                </span>
-                <span className="billing-bills__amount">
-                  {bill.payable_amount} {bill.currency}
-                </span>
-              </button>
-            ))}
+      <section className="billing-page__content billing-page__content--stack">
+        <section className="billing-card">
+          <div className="billing-card__header">
+            <h2>{t("billing.accounts.title", "子账号")}</h2>
+          </div>
+          <div className="billing-table-wrap">
+            <table className="billing-table">
+              <thead>
+                <tr>
+                  <th>{t("billing.table.owner", "子账号")}</th>
+                  <th>{t("billing.table.owner_id", "账号 ID")}</th>
+                  <th>{t("billing.table.status", "状态")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  className={`billing-table__row ${selectedOwnerID === "" ? "is-active" : ""}`}
+                  onClick={() => setSelectedOwnerID("")}
+                >
+                  <td>{t("billing.account.all", "全部子账号")}</td>
+                  <td>-</td>
+                  <td>-</td>
+                </tr>
+                {accounts.map((account) => (
+                  <tr
+                    key={`${account.owner_id}-${account.owner_name}`}
+                    className={`billing-table__row ${selectedOwnerID === account.owner_id ? "is-active" : ""}`}
+                    onClick={() => setSelectedOwnerID(account.owner_id)}
+                  >
+                    <td>{account.owner_name || account.owner_id}</td>
+                    <td>{account.owner_id || "-"}</td>
+                    <td>{account.status || "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
 
-        <aside className="billing-details">
-          {!selectedBill ? <div className="billing-details__placeholder">{t("billing.detail.empty", "请选择左侧账单查看详情。")}</div> : null}
-          {selectedBill ? (
-            <>
-              <header className="billing-details__header">
-                <h2>{selectedBill.product_zh || selectedBill.product}</h2>
-                <p>
-                  {selectedBill.payable_amount} {selectedBill.currency}
-                </p>
-              </header>
-              {isDetailLoading ? <div className="billing-details__placeholder">{t("billing.detail.loading", "明细加载中...")}</div> : null}
-              {!isDetailLoading && details.length === 0 ? (
-                <div className="billing-details__placeholder">{t("billing.detail.none", "当前账单暂无明细记录。")}</div>
-              ) : null}
-              {!isDetailLoading &&
-                details.map((detail, index) => (
-                  <article className="billing-details__item" key={`${detail.bill_id}-${detail.instance_no}-${index}`}>
-                    <div className="billing-details__line">
-                      <span>{detail.config_name || detail.element || "-"}</span>
-                      <span>
-                        {detail.payable_amount} {detail.currency}
-                      </span>
-                    </div>
-                    <div className="billing-details__meta">
-                      {detail.instance_no ? `${t("billing.field.instance", "实例")}: ${detail.instance_no}` : ""}
-                      {detail.price ? ` · ${t("billing.field.price", "单价")}: ${detail.price}${detail.price_unit ? `/${detail.price_unit}` : ""}` : ""}
-                      {detail.count ? ` · ${t("billing.field.count", "用量")}: ${detail.count}` : ""}
-                    </div>
-                  </article>
-                ))}
-            </>
-          ) : null}
-        </aside>
+        <section className="billing-card">
+          <div className="billing-card__header">
+            <h2>{t("billing.bills.title", "账单列表")}</h2>
+            <span>{isLoading ? t("billing.loading", "账单加载中...") : `${bills.length}`}</span>
+          </div>
+          <div className="billing-table-wrap">
+            {isLoading ? <div className="billing-card__placeholder">{t("billing.loading", "账单加载中...")}</div> : null}
+            {!isLoading && bills.length === 0 ? <div className="billing-card__placeholder">{t("billing.empty", "当前筛选条件下暂无账单。")}</div> : null}
+            {!isLoading && bills.length > 0 ? (
+              <table className="billing-table billing-table--bills">
+                <thead>
+                  <tr>
+                    <th>{t("billing.table.product", "产品")}</th>
+                    <th>{t("billing.table.owner", "子账号")}</th>
+                    <th>{t("billing.table.time", "时间范围")}</th>
+                    <th>{t("billing.table.amount", "应付金额")}</th>
+                    <th>{t("billing.table.action", "操作")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {bills.map((bill) => (
+                    <tr key={bill.bill_id} className={`billing-table__row ${selectedBillID === bill.bill_id ? "is-active" : ""}`}>
+                      <td>{bill.product_zh || bill.product}</td>
+                      <td>{bill.owner_name || bill.owner_id}</td>
+                      <td>
+                        {bill.expense_begin_time} - {bill.expense_end_time}
+                      </td>
+                      <td>
+                        {bill.payable_amount} {bill.currency}
+                      </td>
+                      <td>
+                        <button type="button" className="billing-link-btn" onClick={() => openBillDetail(bill.bill_id)}>
+                          {t("billing.detail.view", "查看明细")}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+          </div>
+        </section>
       </section>
+
+      {isDetailModalOpen ? (
+        <section className="billing-modal" role="dialog" aria-modal="true" aria-label={t("billing.detail.title", "账单明细")}>
+          <button type="button" className="billing-modal__backdrop" aria-label={t("billing.detail.close", "关闭")} onClick={() => setIsDetailModalOpen(false)} />
+          <article className="billing-modal__panel">
+            <header className="billing-modal__header">
+              <div>
+                <h3>{selectedBill?.product_zh || selectedBill?.product || t("billing.detail.title", "账单明细")}</h3>
+                <p>
+                  {selectedBill?.payable_amount || "-"} {selectedBill?.currency || "CNY"}
+                </p>
+              </div>
+              <button type="button" className="billing-modal__close" aria-label={t("billing.detail.close", "关闭")} onClick={() => setIsDetailModalOpen(false)}>
+                ×
+              </button>
+            </header>
+            {isDetailLoading ? <div className="billing-card__placeholder">{t("billing.detail.loading", "明细加载中...")}</div> : null}
+            {!isDetailLoading && details.length === 0 ? (
+              <div className="billing-card__placeholder">{t("billing.detail.none", "当前账单暂无明细记录。")}</div>
+            ) : null}
+            {!isDetailLoading && details.length > 0 ? (
+              <div className="billing-table-wrap">
+                <table className="billing-table billing-table--detail">
+                  <thead>
+                    <tr>
+                      <th>{t("billing.field.instance", "实例")}</th>
+                      <th>{t("billing.table.detail_item", "明细项")}</th>
+                      <th>{t("billing.field.count", "用量")}</th>
+                      <th>{t("billing.field.price", "单价")}</th>
+                      <th>{t("billing.table.amount", "应付金额")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {details.map((detail, index) => (
+                      <tr key={`${detail.instance_no}-${detail.element}-${index}`} className="billing-table__row">
+                        <td>{detail.instance_no || "-"}</td>
+                        <td>{detail.config_name || detail.element || "-"}</td>
+                        <td>{detail.count || "-"}</td>
+                        <td>{detail.price ? `${detail.price}${detail.price_unit ? `/${detail.price_unit}` : ""}` : "-"}</td>
+                        <td>
+                          {detail.payable_amount || "-"} {detail.currency || "CNY"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+          </article>
+        </section>
+      ) : null}
     </main>
   );
 }
-

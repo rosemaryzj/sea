@@ -32,8 +32,15 @@ func (f *fakeBillingClient) ListBillDetail(input *volcbilling.ListBillDetailInpu
 func TestBillingService_ListAccountsMapsFinancialRelations(t *testing.T) {
 	svc := NewBillingService(&fakeBillingClient{
 		listFinancialRelationOutput: (&volcbilling.ListFinancialRelationOutput{}).
-			SetTotal(1).
+			SetTotal(2).
 			SetList([]*volcbilling.ListForListFinancialRelationOutput{
+				(&volcbilling.ListForListFinancialRelationOutput{}).
+					SetSubAccountID(2121618048).
+					SetSubAccountName("Jehyung").
+					SetMajorAccountID(2000007533).
+					SetMajorAccountName("杭州明在科技有限公司").
+					SetRelationDesc("财务托管").
+					SetStatusDesc("生效中"),
 				(&volcbilling.ListForListFinancialRelationOutput{}).
 					SetSubAccountID(2121618048).
 					SetSubAccountName("Jehyung").
@@ -48,11 +55,11 @@ func TestBillingService_ListAccountsMapsFinancialRelations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListAccounts() error = %v", err)
 	}
-	if page.Total != 1 {
-		t.Fatalf("Total = %d, want 1", page.Total)
-	}
 	if len(page.Items) != 1 {
 		t.Fatalf("len(Items) = %d, want 1", len(page.Items))
+	}
+	if page.Total != 1 {
+		t.Fatalf("Total = %d, want 1", page.Total)
 	}
 	if page.Items[0].OwnerID != "2121618048" {
 		t.Fatalf("OwnerID = %q", page.Items[0].OwnerID)
@@ -111,13 +118,13 @@ func TestBillingService_ListBillsMapsProviderRows(t *testing.T) {
 	}
 }
 
-func TestBillingService_ListBillDetailsFiltersByBillID(t *testing.T) {
+func TestBillingService_ListBillDetailsFallsBackWhenBillIDIsMissing(t *testing.T) {
 	svc := NewBillingService(&fakeBillingClient{
 		listBillDetailOutput: (&volcbilling.ListBillDetailOutput{}).
 			SetTotal(2).
 			SetList([]*volcbilling.ListForListBillDetailOutput{
 				(&volcbilling.ListForListBillDetailOutput{}).
-					SetBillID("Bill1").
+					SetBillID("").
 					SetBillPeriod("2026-04").
 					SetOwnerID("2121618048").
 					SetOwnerUserName("Jehyung").
@@ -133,22 +140,59 @@ func TestBillingService_ListBillDetailsFiltersByBillID(t *testing.T) {
 					SetPayableAmount("4.03").
 					SetCurrency("CNY"),
 				(&volcbilling.ListForListBillDetailOutput{}).
-					SetBillID("Bill2").
+					SetBillID("").
 					SetBillPeriod("2026-04"),
 			}),
 	}, nil)
 
-	page, err := svc.ListBillDetails(context.Background(), BillingBillDetailsQuery{BillID: "Bill1", BillPeriod: "2026-04", OwnerID: "2121618048", Limit: 20, Offset: 0})
+	page, err := svc.ListBillDetails(context.Background(), BillingBillDetailsQuery{
+		BillID:     "Bill1",
+		BillPeriod: "2026-04",
+		OwnerID:    "2121618048",
+		Product:    "ark_bd",
+		Limit:      20,
+		Offset:     0,
+	})
+	if err != nil {
+		t.Fatalf("ListBillDetails() error = %v", err)
+	}
+	if len(page.Items) != 2 {
+		t.Fatalf("len(Items) = %d, want 2", len(page.Items))
+	}
+	if page.Items[0].ConfigName != "Doubao-Seedance-2.0" {
+		t.Fatalf("ConfigName = %q", page.Items[0].ConfigName)
+	}
+}
+
+func TestBillingService_ListBillDetailsFiltersByBillIDWhenPresent(t *testing.T) {
+	svc := NewBillingService(&fakeBillingClient{
+		listBillDetailOutput: (&volcbilling.ListBillDetailOutput{}).
+			SetTotal(2).
+			SetList([]*volcbilling.ListForListBillDetailOutput{
+				(&volcbilling.ListForListBillDetailOutput{}).
+					SetBillID("Bill1").
+					SetBillPeriod("2026-04").
+					SetConfigName("Seedance-1"),
+				(&volcbilling.ListForListBillDetailOutput{}).
+					SetBillID("Bill2").
+					SetBillPeriod("2026-04").
+					SetConfigName("Seedance-2"),
+			}),
+	}, nil)
+
+	page, err := svc.ListBillDetails(context.Background(), BillingBillDetailsQuery{
+		BillID:     "Bill1",
+		BillPeriod: "2026-04",
+		Limit:      20,
+		Offset:     0,
+	})
 	if err != nil {
 		t.Fatalf("ListBillDetails() error = %v", err)
 	}
 	if len(page.Items) != 1 {
 		t.Fatalf("len(Items) = %d, want 1", len(page.Items))
 	}
-	if page.Items[0].BillID != "Bill1" {
-		t.Fatalf("BillID = %q", page.Items[0].BillID)
-	}
-	if page.Items[0].ConfigName != "Doubao-Seedance-2.0" {
+	if page.Items[0].ConfigName != "Seedance-1" {
 		t.Fatalf("ConfigName = %q", page.Items[0].ConfigName)
 	}
 }

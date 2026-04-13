@@ -57,6 +57,7 @@ func (h *BillingHandler) ListBillDetails(c *gin.Context) {
 		BillID:     strings.TrimSpace(c.Param("billID")),
 		BillPeriod: strings.TrimSpace(c.Query("bill_period")),
 		OwnerID:    strings.TrimSpace(c.Query("owner_id")),
+		Product:    strings.TrimSpace(c.Query("product")),
 		Limit:      parseQueryInt(c, "limit", 20),
 		Offset:     parseQueryInt(c, "offset", 0),
 	})

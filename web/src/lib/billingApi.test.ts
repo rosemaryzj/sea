@@ -38,3 +38,15 @@ test("fetchBillingBillDetails throws a readable error when the api fails", async
 
   await expect(fetchBillingBillDetails("Bill1", { bill_period: "2026-04" })).rejects.toThrow("failed");
 });
+
+test("fetchBillingBillDetails serializes optional product filter", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ total: 0, items: [] }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  await fetchBillingBillDetails("Bill1", { bill_period: "2026-04", owner_id: "2121618048", product: "ark_bd" });
+
+  const requestURL = String(fetchMock.mock.calls[0][0]);
+  expect(requestURL).toContain("/api/v1/billing/bills/Bill1/details");
+  expect(requestURL).toContain("owner_id=2121618048");
+  expect(requestURL).toContain("product=ark_bd");
+});
