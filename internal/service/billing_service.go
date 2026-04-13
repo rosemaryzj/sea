@@ -40,6 +40,7 @@ type BillingBillDetailsQuery struct {
 	OwnerID      string
 	Product      string
 	BusinessMode string
+	ExpenseDate  string
 	Limit        int
 	Offset       int
 }
@@ -148,6 +149,9 @@ func (s *BillingService) ListAccounts(_ context.Context, query BillingAccountsQu
 			RelationType: stringValue(item.RelationDesc),
 			Status:       stringValue(item.StatusDesc),
 		}
+		if isDeletedAccountStatus(account.Status) {
+			continue
+		}
 		key := strings.TrimSpace(account.OwnerID)
 		if key == "" {
 			key = strings.TrimSpace(account.OwnerName)
@@ -162,6 +166,14 @@ func (s *BillingService) ListAccounts(_ context.Context, query BillingAccountsQu
 	}
 	page.Total = len(page.Items)
 	return page, nil
+}
+
+func isDeletedAccountStatus(status string) bool {
+	normalized := strings.TrimSpace(status)
+	if normalized == "" {
+		return false
+	}
+	return strings.Contains(normalized, "删除") || strings.Contains(normalized, "失效") || strings.Contains(normalized, "关闭")
 }
 
 func (s *BillingService) ListBills(_ context.Context, query BillingBillsQuery) (*BillingBillsPage, error) {
@@ -220,6 +232,9 @@ func (s *BillingService) ListBillDetails(_ context.Context, query BillingBillDet
 	if product := strings.TrimSpace(query.Product); product != "" {
 		input.SetProduct([]*string{&product})
 	}
+	if expenseDate := strings.TrimSpace(query.ExpenseDate); expenseDate != "" {
+		input.SetExpenseDate(expenseDate)
+	}
 	output, err := s.client.ListBillDetail(input)
 	if err != nil {
 		return nil, errors.New("billing detail query failed")
@@ -236,7 +251,8 @@ func (s *BillingService) ListBillDetails(_ context.Context, query BillingBillDet
 	targetOwnerID := strings.TrimSpace(query.OwnerID)
 	targetProduct := strings.TrimSpace(query.Product)
 	targetBusinessMode := strings.TrimSpace(query.BusinessMode)
-	hasScopeConstraints := targetOwnerID != "" || targetProduct != "" || targetBusinessMode != ""
+	targetExpenseDate := strings.TrimSpace(query.ExpenseDate)
+	hasScopeConstraints := targetOwnerID != "" || targetProduct != "" || targetBusinessMode != "" || targetExpenseDate != ""
 	for _, item := range output.List {
 		if item == nil {
 			continue
@@ -265,7 +281,7 @@ func (s *BillingService) ListBillDetails(_ context.Context, query BillingBillDet
 			ExpenseEndTime:   stringValue(item.ExpenseEndTime),
 		}
 		allItems = append(allItems, mapped)
-		if matchDetailScope(mapped, targetOwnerID, targetProduct, targetBusinessMode) {
+		if matchDetailScope(mapped, targetOwnerID, targetProduct, targetBusinessMode, targetExpenseDate) {
 			scopedItems = append(scopedItems, mapped)
 		}
 		if targetBillID != "" && strings.TrimSpace(mapped.BillID) == targetBillID {
@@ -283,7 +299,7 @@ func (s *BillingService) ListBillDetails(_ context.Context, query BillingBillDet
 	return page, nil
 }
 
-func matchDetailScope(item BillingBillDetail, ownerID string, product string, businessMode string) bool {
+func matchDetailScope(item BillingBillDetail, ownerID string, product string, businessMode string, expenseDate string) bool {
 	if ownerID != "" && strings.TrimSpace(item.OwnerID) != ownerID {
 		return false
 	}
@@ -291,6 +307,9 @@ func matchDetailScope(item BillingBillDetail, ownerID string, product string, bu
 		return false
 	}
 	if businessMode != "" && strings.TrimSpace(item.BusinessMode) != businessMode {
+		return false
+	}
+	if expenseDate != "" && strings.TrimSpace(item.ExpenseDate) != "" && strings.TrimSpace(item.ExpenseDate) != expenseDate {
 		return false
 	}
 	return true

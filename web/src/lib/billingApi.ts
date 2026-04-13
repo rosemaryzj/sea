@@ -57,13 +57,14 @@ export async function fetchBillingBills(params: {
 
 export async function fetchBillingBillDetails(
   billID: string,
-  params: { bill_period: string; owner_id?: string; product?: string; business_mode?: string; limit?: number; offset?: number }
+  params: { bill_period: string; owner_id?: string; product?: string; business_mode?: string; expense_date?: string; limit?: number; offset?: number }
 ): Promise<BillingBillDetailsPayload> {
   const query = buildQuery({
     bill_period: params.bill_period,
     owner_id: params.owner_id,
     product: params.product,
     business_mode: params.business_mode,
+    expense_date: params.expense_date,
     limit: params.limit ?? 20,
     offset: params.offset ?? 0
   });

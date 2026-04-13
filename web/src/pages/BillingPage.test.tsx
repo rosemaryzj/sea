@@ -75,14 +75,18 @@ test("loads accounts and bills, then loads bill details on selection", async () 
   expect(await screen.findByRole("heading", { name: "账单" })).toBeInTheDocument();
   expect(await screen.findByText("2121618048")).toBeInTheDocument();
 
-  await userEvent.click(await screen.findByRole("button", { name: "查看明细" }));
-
   expect(await screen.findByText("Doubao-Seedance-2.0")).toBeInTheDocument();
   await waitFor(() => {
     expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("product=ark_bd"))).toBe(true);
   });
   await waitFor(() => {
     expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("owner_id=2121618048"))).toBe(true);
+  });
+  await waitFor(() => {
+    expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("business_mode=%E8%B4%A2%E5%8A%A1%E6%89%98%E7%AE%A1"))).toBe(true);
+  });
+  await waitFor(() => {
+    expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("expense_date=2026-04-13"))).toBe(true);
   });
 });
 

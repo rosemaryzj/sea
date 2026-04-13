@@ -48,6 +48,11 @@ func TestBillingService_ListAccountsMapsFinancialRelations(t *testing.T) {
 					SetMajorAccountName("杭州明在科技有限公司").
 					SetRelationDesc("财务托管").
 					SetStatusDesc("生效中"),
+				(&volcbilling.ListForListFinancialRelationOutput{}).
+					SetSubAccountID(2121618049).
+					SetSubAccountName("to-delete").
+					SetMajorAccountID(2000007533).
+					SetStatusDesc("已删除"),
 			}),
 	}, nil)
 
