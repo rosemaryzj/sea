@@ -129,6 +129,7 @@ func TestBillingService_ListBillDetailsFallsBackWhenBillIDIsMissing(t *testing.T
 					SetOwnerID("2121618048").
 					SetOwnerUserName("Jehyung").
 					SetProduct("ark_bd").
+					SetBusinessMode("财务托管").
 					SetProductZh("字节跳动大模型服务（豆包大模型）").
 					SetConfigName("Doubao-Seedance-2.0").
 					SetInstanceNo("ep-1").
@@ -146,18 +147,19 @@ func TestBillingService_ListBillDetailsFallsBackWhenBillIDIsMissing(t *testing.T
 	}, nil)
 
 	page, err := svc.ListBillDetails(context.Background(), BillingBillDetailsQuery{
-		BillID:     "Bill1",
-		BillPeriod: "2026-04",
-		OwnerID:    "2121618048",
-		Product:    "ark_bd",
-		Limit:      20,
-		Offset:     0,
+		BillID:       "Bill1",
+		BillPeriod:   "2026-04",
+		OwnerID:      "2121618048",
+		Product:      "ark_bd",
+		BusinessMode: "财务托管",
+		Limit:        20,
+		Offset:       0,
 	})
 	if err != nil {
 		t.Fatalf("ListBillDetails() error = %v", err)
 	}
-	if len(page.Items) != 2 {
-		t.Fatalf("len(Items) = %d, want 2", len(page.Items))
+	if len(page.Items) != 1 {
+		t.Fatalf("len(Items) = %d, want 1", len(page.Items))
 	}
 	if page.Items[0].ConfigName != "Doubao-Seedance-2.0" {
 		t.Fatalf("ConfigName = %q", page.Items[0].ConfigName)

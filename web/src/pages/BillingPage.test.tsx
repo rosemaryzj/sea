@@ -45,7 +45,9 @@ test("loads accounts and bills, then loads bill details on selection", async () 
           items: [
             {
               bill_id: "Bill1",
+              owner_id: "2121618048",
               product: "ark_bd",
+              business_mode: "财务托管",
               product_zh: "字节跳动大模型服务（豆包大模型）",
               owner_name: "Jehyung",
               payable_amount: "14.94",
@@ -78,6 +80,9 @@ test("loads accounts and bills, then loads bill details on selection", async () 
   expect(await screen.findByText("Doubao-Seedance-2.0")).toBeInTheDocument();
   await waitFor(() => {
     expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("product=ark_bd"))).toBe(true);
+  });
+  await waitFor(() => {
+    expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("owner_id=2121618048"))).toBe(true);
   });
 });
 

@@ -43,10 +43,11 @@ test("fetchBillingBillDetails serializes optional product filter", async () => {
   const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ total: 0, items: [] }));
   vi.stubGlobal("fetch", fetchMock);
 
-  await fetchBillingBillDetails("Bill1", { bill_period: "2026-04", owner_id: "2121618048", product: "ark_bd" });
+  await fetchBillingBillDetails("Bill1", { bill_period: "2026-04", owner_id: "2121618048", product: "ark_bd", business_mode: "财务托管" });
 
   const requestURL = String(fetchMock.mock.calls[0][0]);
   expect(requestURL).toContain("/api/v1/billing/bills/Bill1/details");
   expect(requestURL).toContain("owner_id=2121618048");
   expect(requestURL).toContain("product=ark_bd");
+  expect(requestURL).toContain("business_mode=%E8%B4%A2%E5%8A%A1%E6%89%98%E7%AE%A1");
 });

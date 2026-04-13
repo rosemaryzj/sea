@@ -74,14 +74,17 @@ export default function BillingPage() {
       return;
     }
     const selectedProduct = selectedBill.product || "";
+    const selectedBillOwnerID = selectedBill.owner_id || "";
+    const selectedBusinessMode = selectedBill.business_mode || "";
     let cancelled = false;
     async function loadDetails() {
       try {
         setIsDetailLoading(true);
         const result = await fetchBillingBillDetails(selectedBillID, {
           bill_period: billPeriod,
-          owner_id: ownerKey(selectedOwnerID),
+          owner_id: ownerKey(selectedBillOwnerID),
           product: selectedProduct,
+          business_mode: selectedBusinessMode,
           limit: 200,
           offset: 0
         });

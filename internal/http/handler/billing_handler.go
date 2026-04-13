@@ -54,12 +54,13 @@ func (h *BillingHandler) ListBills(c *gin.Context) {
 
 func (h *BillingHandler) ListBillDetails(c *gin.Context) {
 	page, err := h.service.ListBillDetails(c.Request.Context(), service.BillingBillDetailsQuery{
-		BillID:     strings.TrimSpace(c.Param("billID")),
-		BillPeriod: strings.TrimSpace(c.Query("bill_period")),
-		OwnerID:    strings.TrimSpace(c.Query("owner_id")),
-		Product:    strings.TrimSpace(c.Query("product")),
-		Limit:      parseQueryInt(c, "limit", 20),
-		Offset:     parseQueryInt(c, "offset", 0),
+		BillID:       strings.TrimSpace(c.Param("billID")),
+		BillPeriod:   strings.TrimSpace(c.Query("bill_period")),
+		OwnerID:      strings.TrimSpace(c.Query("owner_id")),
+		Product:      strings.TrimSpace(c.Query("product")),
+		BusinessMode: strings.TrimSpace(c.Query("business_mode")),
+		Limit:        parseQueryInt(c, "limit", 20),
+		Offset:       parseQueryInt(c, "offset", 0),
 	})
 	if err != nil {
 		c.JSON(http.StatusBadGateway, model.Response{Code: 502, Message: "billing detail query failed", RequestID: c.GetString("request_id")})

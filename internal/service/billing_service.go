@@ -35,12 +35,13 @@ type BillingBillsQuery struct {
 }
 
 type BillingBillDetailsQuery struct {
-	BillID     string
-	BillPeriod string
-	OwnerID    string
-	Product    string
-	Limit      int
-	Offset     int
+	BillID       string
+	BillPeriod   string
+	OwnerID      string
+	Product      string
+	BusinessMode string
+	Limit        int
+	Offset       int
 }
 
 type BillingAccount struct {
@@ -230,7 +231,12 @@ func (s *BillingService) ListBillDetails(_ context.Context, query BillingBillDet
 	}
 	allItems := make([]BillingBillDetail, 0, len(output.List))
 	matchedByBillID := make([]BillingBillDetail, 0)
+	scopedItems := make([]BillingBillDetail, 0, len(output.List))
 	targetBillID := strings.TrimSpace(query.BillID)
+	targetOwnerID := strings.TrimSpace(query.OwnerID)
+	targetProduct := strings.TrimSpace(query.Product)
+	targetBusinessMode := strings.TrimSpace(query.BusinessMode)
+	hasScopeConstraints := targetOwnerID != "" || targetProduct != "" || targetBusinessMode != ""
 	for _, item := range output.List {
 		if item == nil {
 			continue
@@ -259,17 +265,35 @@ func (s *BillingService) ListBillDetails(_ context.Context, query BillingBillDet
 			ExpenseEndTime:   stringValue(item.ExpenseEndTime),
 		}
 		allItems = append(allItems, mapped)
+		if matchDetailScope(mapped, targetOwnerID, targetProduct, targetBusinessMode) {
+			scopedItems = append(scopedItems, mapped)
+		}
 		if targetBillID != "" && strings.TrimSpace(mapped.BillID) == targetBillID {
 			matchedByBillID = append(matchedByBillID, mapped)
 		}
 	}
 	if targetBillID != "" && len(matchedByBillID) > 0 {
 		page.Items = matchedByBillID
+	} else if hasScopeConstraints {
+		page.Items = scopedItems
 	} else {
 		page.Items = allItems
 	}
 	page.Total = len(page.Items)
 	return page, nil
+}
+
+func matchDetailScope(item BillingBillDetail, ownerID string, product string, businessMode string) bool {
+	if ownerID != "" && strings.TrimSpace(item.OwnerID) != ownerID {
+		return false
+	}
+	if product != "" && strings.TrimSpace(item.Product) != product {
+		return false
+	}
+	if businessMode != "" && strings.TrimSpace(item.BusinessMode) != businessMode {
+		return false
+	}
+	return true
 }
 
 func normalizeLimit(limit int) int32 {
