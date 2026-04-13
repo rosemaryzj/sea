@@ -1,0 +1,42 @@
+# secrets
+/config.yaml
+
+# deployment
+/dcos/
+/.dcos/
+dcos/
+dcos*
+
+# macOS
+.DS_Store
+
+# logs
+*.log
+
+# Go
+/bin/
+*.test
+coverage.out
+*.coverprofile
+/seedance-server
+/seedance-server-*
+
+# Node / frontend
+web/node_modules/
+web/dist/
+web/build/
+.npm-cache/
+
+# caches / temp
+.cache/
+tmp/
+.tmp/
+
+# local workspace
+.idea/
+.superpowers/
+.tmp_seedance_probe.go
+/server
+
+# config fixtures
+internal/config/testdata/

@@ -1,0 +1,193 @@
+:root {
+  color: #171a24;
+  background:
+    radial-gradient(circle at top left, rgba(104, 125, 255, 0.12), transparent 30%),
+    radial-gradient(circle at top right, rgba(183, 214, 255, 0.22), transparent 26%),
+    linear-gradient(180deg, #f7f9fc 0%, #eef2f7 100%);
+  --page-bg: #f3f6fb;
+  --surface-strong: rgba(255, 255, 255, 0.92);
+  --surface-soft: rgba(255, 255, 255, 0.74);
+  --surface-glass: rgba(255, 255, 255, 0.62);
+  --surface-muted: #f7f9fc;
+  --panel-dark: #111827;
+  --panel-dark-soft: #1a2233;
+  --border-soft: rgba(130, 146, 173, 0.22);
+  --border-strong: rgba(120, 136, 163, 0.34);
+  --text-primary: #171a24;
+  --text-secondary: #667085;
+  --text-tertiary: #8c96a8;
+  --accent: #4d62ff;
+  --accent-strong: #324bf3;
+  --accent-soft: rgba(77, 98, 255, 0.1);
+  --success: #2d9b66;
+  --danger: #cb4b5b;
+  --shadow-soft: 0 18px 42px rgba(15, 23, 42, 0.08);
+  --shadow-panel: 0 24px 60px rgba(15, 23, 42, 0.12);
+  --shadow-float: 0 20px 48px rgba(31, 41, 55, 0.14);
+  --blur-panel: blur(22px);
+  --radius-sm: 14px;
+  --radius-md: 20px;
+  --radius-lg: 28px;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  color: var(--text-primary);
+  background: var(--page-bg);
+  font-family: "SF Pro Text", "SF Pro SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-feature-settings: "tnum" 1, "cv11" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  transition:
+    transform 0.18s ease,
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease,
+    opacity 0.18s ease;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(77, 98, 255, 0.12);
+}
+
+::selection {
+  background: rgba(77, 98, 255, 0.18);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: rgba(125, 136, 156, 0.38);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(107, 118, 138, 0.5);
+  background-clip: padding-box;
+}
+
+.route-pending {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+}
+
+.login-page [data-pc-name="button"],
+.workspace-topbar [data-pc-name="button"],
+.result-message [data-pc-name="button"],
+.parameter-drawer [data-pc-name="button"] {
+  border: 0;
+}
+
+.login-page [data-pc-name="button"] {
+  height: 46px;
+  border-radius: 16px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent) 0%, #7184ff 100%);
+  box-shadow: 0 14px 28px rgba(77, 98, 255, 0.22);
+}
+
+.login-page [data-pc-name="button"]:hover,
+.login-page [data-pc-name="button"]:focus-visible {
+  background: linear-gradient(135deg, var(--accent-strong) 0%, #667cff 100%);
+}
+
+.login-page [data-pc-name="button"]:disabled {
+  color: #7c879d;
+  background: #dbe2ec;
+  box-shadow: none;
+}
+
+.workspace-topbar [data-pc-name="button"] {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.workspace-topbar button {
+  font: inherit;
+}
+
+.workspace-topbar [data-pc-name="button"]:hover,
+.result-message [data-pc-name="button"]:hover,
+.parameter-drawer [data-pc-name="button"]:hover {
+  background: rgba(77, 98, 255, 0.08);
+  color: var(--accent-strong);
+}
+
+.result-message [data-pc-name="button"] {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.parameter-drawer [data-pc-name="button"] {
+  height: 34px;
+  width: 34px;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.login-page__input,
+.parameter-drawer__input {
+  width: 100%;
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.login-page__input:focus,
+.parameter-drawer__input:focus {
+  border-color: rgba(77, 98, 255, 0.34);
+}
+
+.chatbox-shell__input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.chatbox-shell__input::placeholder {
+  color: #98a1b2;
+}
